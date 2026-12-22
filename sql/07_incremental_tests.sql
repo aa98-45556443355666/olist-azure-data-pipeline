@@ -33,3 +33,11 @@ FROM dbo.orders WHERE order_id NOT LIKE 'test%' ORDER BY order_id;
 
 -- Test E: delete (expected: 0 -> deletes are not captured)
 DELETE FROM dbo.orders WHERE order_id LIKE 'test2_%';
+
+--If Condition and failure tests
+-- Test: no changes (expected: no copy, no new file)
+-- Test: 2 new orders (expected: only orders copied = 2)
+INSERT INTO dbo.orders (order_id, customer_id, order_status, order_purchase_timestamp)
+SELECT TOP 2 CONCAT('test3_', order_id), customer_id, 'created', SYSUTCDATETIME()
+FROM dbo.orders WHERE order_id NOT LIKE 'test%' ORDER BY order_id;
+-- Test: broken copy query (expected: pipeline Failed, watermark unchanged)

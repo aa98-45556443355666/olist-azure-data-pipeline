@@ -37,3 +37,18 @@ Learnings:
   | 2 new orders | Only orders copied (2), watermark updated | Only orders copied (2), watermark updated |
   | Broken copy query | Pipeline Failed, COPY_FAILED message, watermark unchanged | Pipeline Failed, COPY_FAILED message, watermark unchanged |
 - In a parallel ForEach, one failed table does not stop the others; ForEach and the pipeline end as Failed.
+
+
+## Run logging
+
+- etl.run_log keeps one row per table per run (rows, watermark window, status, error). Monitor history expires; this table does not.
+- Success log is written after the watermark update, so "Succeeded" means data and watermark are both committed.
+- Failure path: sp_log_failure, then fail_copy. Logging first keeps the error; the Fail activity keeps the pipeline status Failed.
+- Failed Copy output may not contain rowsRead/rowsCopied, so those parameters are passed as NULL on the failure path.
+- Optional NoChanges rows show a table was checked, at the cost of a faster-growing log.
+
+| Test | Expected | Actual |
+|------|----------|--------|
+| 2 new orders | orders: Succeeded, rows_copied = 2 | orders: Succeeded, rows_copied = 2 |
+| Broken copy query | orders: Failed with error_message, pipeline Failed | orders: Failed with error_message, pipeline Failed |
+| Fixed and rerun | orders: Succeeded, rows_copied = 1 | orders: Succeeded, rows_copied = 1 |

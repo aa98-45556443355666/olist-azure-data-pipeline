@@ -23,3 +23,17 @@
 Learnings:
 - Each table keeps its own watermark.
 - Changes without a last_modified update, and deletes, are not captured. Fixes: soft delete flag, or SQL Change Tracking / CDC.
+
+## Error handling and skip-if-no-changes
+
+- Dependency conditions: Success, Failure, Completion, Skipped.
+- If a Failure path ends in an activity that succeeds, ADF can report the pipeline as Succeeded. A Fail activity at the end of the path marks the run Failed with a custom message.
+- `if_has_changes` runs before Copy: it skips the table when the new watermark is empty (empty table) or equal to the old one (no changes). This avoids empty Parquet files and needless runs.
+  - Alternative: check `rowsCopied > 0` after Copy (but the empty file is already written).
+- Tests:
+  | Test | Expected | Actual |
+  |------|----------|--------|
+  | No changes | If = False everywhere, no new files |If = False everywhere, no new files |
+  | 2 new orders | Only orders copied (2), watermark updated | Only orders copied (2), watermark updated |
+  | Broken copy query | Pipeline Failed, COPY_FAILED message, watermark unchanged | Pipeline Failed, COPY_FAILED message, watermark unchanged |
+- In a parallel ForEach, one failed table does not stop the others; ForEach and the pipeline end as Failed.

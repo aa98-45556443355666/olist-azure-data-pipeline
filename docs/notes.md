@@ -52,3 +52,18 @@ Learnings:
 | 2 new orders | orders: Succeeded, rows_copied = 2 | orders: Succeeded, rows_copied = 2 |
 | Broken copy query | orders: Failed with error_message, pipeline Failed | orders: Failed with error_message, pipeline Failed |
 | Fixed and rerun | orders: Succeeded, rows_copied = 1 | orders: Succeeded, rows_copied = 1 |
+
+## Alerts and source validation
+
+- Azure Monitor metric alert on "Failed pipeline runs" (> 0) emails me through action group ag-olist-email.
+- ADF metrics count triggered runs only. Debug runs do not fire the alert, so the test used Trigger now.
+- pl_csv_to_parquet: Get Metadata (Exists, Size, Last modified) runs before Copy. With the Exists field, a missing file returns exists = false instead of failing the activity.
+- If the file is missing or empty, a Fail activity stops the run with SOURCE_FILE_MISSING.
+- The incremental SQL pipeline already handles empty tables: if_has_changes is False for an empty new watermark and logs NoChanges.
+
+| Test | Expected | Actual |
+|------|----------|--------|
+| Broken copy query, Trigger now | Run Failed, alert email | Run Failed, alert email |
+| Fixed, Trigger now | Run Succeeded, pending row copied | Run Succeeded, pending row copied |
+| CSV present | Copy runs | Copy runs |
+| CSV name wrong | fail_missing_file, run Failed |fail_missing_file, run Failed |

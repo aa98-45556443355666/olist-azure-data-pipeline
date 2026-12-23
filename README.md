@@ -2,7 +2,7 @@
 
 Incremental ETL pipeline on Azure: Azure SQL (source) → Azure Data Factory → ADLS Gen2 (Parquet), with config-driven, watermark-based loads.
 
-**Status:** In progress — incremental load with skip-if-no-changes, failure handling and run logging. Next: failure alerts and source validation.
+**Status:** In progress — incremental load with failure handling, run logging, failure email alerts and source file validation. Next: scheduling and Key Vault.
 
 **Stack:** Azure SQL Database, Azure Data Factory, ADLS Gen2, (upcoming) Azure Databricks, Delta Lake, Power BI
 ## How the incremental load works

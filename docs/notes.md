@@ -67,3 +67,14 @@ Learnings:
 | Fixed, Trigger now | Run Succeeded, pending row copied | Run Succeeded, pending row copied |
 | CSV present | Copy runs | Copy runs |
 | CSV name wrong | fail_missing_file, run Failed |fail_missing_file, run Failed |
+
+
+## Scheduling and Key Vault
+
+- tr_daily_incremental: schedule trigger, daily 06:30 IST. Triggers run only the published version, so every change needs Publish all.
+- Key Vault (RBAC model):
+  - Me: Key Vault Secrets Officer (create/update secrets).
+  - ADF managed identity: Key Vault Secrets User (read only) — least privilege.
+- ls_azuresql_olist reads the SQL password from secret sql-password through ls_keyvault. No password in ADF JSON or in this repo.
+- Rotation: add a new secret version; ADF uses the latest version without pipeline changes.
+- Storage already uses ADF managed identity (no secret at all). The same could be done for Azure SQL with a contained database user for the ADF identity.

@@ -2,7 +2,7 @@
 
 Incremental ETL pipeline on Azure: Azure SQL (source) → Azure Data Factory → ADLS Gen2 (Parquet), with config-driven, watermark-based loads.
 
-**Status:** In progress — daily scheduled incremental load with failure handling, run logging, email alerts, source validation and Key Vault secrets. Next: Git integration for ADF.
+**Status:** In progress — ADF ingestion complete and under Git version control. Next: end-to-end run, then Azure Databricks.
 
 **Stack:** Azure SQL Database, Azure Data Factory, ADLS Gen2, (upcoming) Azure Databricks, Delta Lake, Power BI
 ## How the incremental load works
@@ -15,3 +15,8 @@ Incremental ETL pipeline on Azure: Azure SQL (source) → Azure Data Factory →
 - No credentials in code or in this repository.
 - ADLS Gen2: accessed with the Data Factory managed identity (Storage Blob Data Contributor).
 - Azure SQL: password stored in Azure Key Vault; ADF reads it at runtime (Key Vault Secrets User role).
+
+## Repository structure
+- `adf/` – Azure Data Factory pipelines, datasets, linked services and triggers (synced by ADF Git integration)
+- `sql/` – control tables, stored procedures and test scripts for Azure SQL
+- `docs/` – notes, incident reports

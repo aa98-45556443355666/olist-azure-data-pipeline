@@ -1,0 +1,16 @@
+{
+	"name": "adf-olist-mine",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true,
+			"isExplicitlySet": false
+		}
+	},
+	"location": "centralindia",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "bbed5a88-8a1c-437a-9c9b-b45900588d7f",
+		"tenantId": "1fb8293a-e402-4aae-8d52-fa64e8350ae8"
+	}
+}

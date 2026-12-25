@@ -1,0 +1,519 @@
+{
+	"name": "pl_incremental_load",
+	"properties": {
+		"activities": [
+			{
+				"name": "lkp_config",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "AzureSqlSource",
+						"sqlReaderQuery": "SELECT table_name, watermark_column FROM etl.config WHERE is_active = 1",
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "ds_sql_query",
+						"type": "DatasetReference"
+					},
+					"firstRowOnly": false
+				}
+			},
+			{
+				"name": "fe_tables",
+				"type": "ForEach",
+				"dependsOn": [
+					{
+						"activity": "lkp_config",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('lkp_config').output.value",
+						"type": "Expression"
+					},
+					"isSequential": false,
+					"batchCount": 4,
+					"activities": [
+						{
+							"name": "lkp_old_wm",
+							"type": "Lookup",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "AzureSqlSource",
+									"sqlReaderQuery": {
+										"value": "SELECT CONVERT(varchar(27), watermark_value, 121) AS old_wm FROM etl.watermark WHERE table_name = '@{item().table_name}'",
+										"type": "Expression"
+									},
+									"queryTimeout": "02:00:00",
+									"partitionOption": "None"
+								},
+								"dataset": {
+									"referenceName": "ds_sql_query",
+									"type": "DatasetReference"
+								}
+							}
+						},
+						{
+							"name": "lkp_new_wm",
+							"type": "Lookup",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "AzureSqlSource",
+									"sqlReaderQuery": {
+										"value": "SELECT CONVERT(varchar(27), MAX(@{item().watermark_column}), 121) AS new_wm FROM dbo.@{item().table_name}",
+										"type": "Expression"
+									},
+									"queryTimeout": "02:00:00",
+									"partitionOption": "None"
+								},
+								"dataset": {
+									"referenceName": "ds_sql_query",
+									"type": "DatasetReference"
+								}
+							}
+						},
+						{
+							"name": "if_has_changes",
+							"type": "IfCondition",
+							"dependsOn": [
+								{
+									"activity": "lkp_new_wm",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								},
+								{
+									"activity": "lkp_old_wm",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"userProperties": [],
+							"typeProperties": {
+								"expression": {
+									"value": "@and(\n  not(empty(coalesce(activity('lkp_new_wm').output.firstRow?.new_wm, ''))),\n  not(equals(activity('lkp_old_wm').output.firstRow.old_wm, activity('lkp_new_wm').output.firstRow?.new_wm))\n)",
+									"type": "Expression"
+								},
+								"ifFalseActivities": [
+									{
+										"name": "sp_log_skipped",
+										"type": "SqlServerStoredProcedure",
+										"dependsOn": [],
+										"policy": {
+											"timeout": "0.12:00:00",
+											"retry": 0,
+											"retryIntervalInSeconds": 30,
+											"secureOutput": false,
+											"secureInput": false
+										},
+										"userProperties": [],
+										"typeProperties": {
+											"storedProcedureName": "[etl].[usp_log_run]",
+											"storedProcedureParameters": {
+												"error_message": {
+													"value": null,
+													"type": "String"
+												},
+												"new_watermark": {
+													"value": {
+														"value": "@{activity('lkp_new_wm').output.firstRow.new_wm}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"old_watermark": {
+													"value": {
+														"value": "@{activity('lkp_old_wm').output.firstRow.old_wm}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"pipeline_name": {
+													"value": {
+														"value": "@{pipeline().Pipeline}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"rows_copied": {
+													"value": null,
+													"type": "Int64"
+												},
+												"rows_read": {
+													"value": null,
+													"type": "Int64"
+												},
+												"run_id": {
+													"value": {
+														"value": "@{pipeline().RunId}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"status": {
+													"value": "NoChanges",
+													"type": "String"
+												},
+												"table_name": {
+													"value": {
+														"value": "@{item().table_name}",
+														"type": "Expression"
+													},
+													"type": "String"
+												}
+											}
+										},
+										"linkedServiceName": {
+											"referenceName": "ls_azuresql_olist",
+											"type": "LinkedServiceReference"
+										}
+									}
+								],
+								"ifTrueActivities": [
+									{
+										"name": "copy_incremental",
+										"type": "Copy",
+										"dependsOn": [],
+										"policy": {
+											"timeout": "0.12:00:00",
+											"retry": 0,
+											"retryIntervalInSeconds": 30,
+											"secureOutput": false,
+											"secureInput": false
+										},
+										"userProperties": [],
+										"typeProperties": {
+											"source": {
+												"type": "AzureSqlSource",
+												"sqlReaderQuery": {
+													"value": "SELECT * FROM dbo.@{item().table_name} WHERE @{item().watermark_column} > '@{activity('lkp_old_wm').output.firstRow.old_wm}' AND @{item().watermark_column} <= '@{activity('lkp_new_wm').output.firstRow.new_wm}'",
+													"type": "Expression"
+												},
+												"queryTimeout": "02:00:00",
+												"partitionOption": "None"
+											},
+											"sink": {
+												"type": "ParquetSink",
+												"storeSettings": {
+													"type": "AzureBlobFSWriteSettings"
+												},
+												"formatSettings": {
+													"type": "ParquetWriteSettings"
+												}
+											},
+											"enableStaging": false,
+											"translator": {
+												"type": "TabularTranslator",
+												"typeConversion": true,
+												"typeConversionSettings": {
+													"allowDataTruncation": true,
+													"treatBooleanAsNumber": false
+												}
+											}
+										},
+										"inputs": [
+											{
+												"referenceName": "ds_sql_table",
+												"type": "DatasetReference",
+												"parameters": {
+													"tableName": {
+														"value": "@item().table_name",
+														"type": "Expression"
+													}
+												}
+											}
+										],
+										"outputs": [
+											{
+												"referenceName": "ds_parquet_incr",
+												"type": "DatasetReference",
+												"parameters": {
+													"tableName": {
+														"value": "@item().table_name",
+														"type": "Expression"
+													},
+													"fileName": {
+														"value": "@concat(item().table_name, '_', formatDateTime(utcNow(), 'yyyyMMddHHmmss'), '.parquet')",
+														"type": "Expression"
+													}
+												}
+											}
+										]
+									},
+									{
+										"name": "sp_update_watermark",
+										"type": "SqlServerStoredProcedure",
+										"dependsOn": [
+											{
+												"activity": "copy_incremental",
+												"dependencyConditions": [
+													"Succeeded"
+												]
+											}
+										],
+										"policy": {
+											"timeout": "0.12:00:00",
+											"retry": 0,
+											"retryIntervalInSeconds": 30,
+											"secureOutput": false,
+											"secureInput": false
+										},
+										"userProperties": [],
+										"typeProperties": {
+											"storedProcedureName": "[etl].[usp_update_watermark]",
+											"storedProcedureParameters": {
+												"new_value": {
+													"value": {
+														"value": "@{activity('lkp_new_wm').output.firstRow.new_wm}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"table_name": {
+													"value": {
+														"value": "@{item().table_name}",
+														"type": "Expression"
+													},
+													"type": "String"
+												}
+											}
+										},
+										"linkedServiceName": {
+											"referenceName": "ls_azuresql_olist",
+											"type": "LinkedServiceReference"
+										}
+									},
+									{
+										"name": "fail_copy",
+										"type": "Fail",
+										"dependsOn": [
+											{
+												"activity": "sp_log_failure",
+												"dependencyConditions": [
+													"Succeeded"
+												]
+											}
+										],
+										"userProperties": [],
+										"typeProperties": {
+											"message": {
+												"value": "@concat('Copy failed for table ', item().table_name, ': ', activity('copy_incremental').error.message)",
+												"type": "Expression"
+											},
+											"errorCode": "COPY_FAILED"
+										}
+									},
+									{
+										"name": "sp_log_success",
+										"type": "SqlServerStoredProcedure",
+										"dependsOn": [
+											{
+												"activity": "sp_update_watermark",
+												"dependencyConditions": [
+													"Succeeded"
+												]
+											}
+										],
+										"policy": {
+											"timeout": "0.12:00:00",
+											"retry": 0,
+											"retryIntervalInSeconds": 30,
+											"secureOutput": false,
+											"secureInput": false
+										},
+										"userProperties": [],
+										"typeProperties": {
+											"storedProcedureName": "[etl].[usp_log_run]",
+											"storedProcedureParameters": {
+												"error_message": {
+													"value": null,
+													"type": "String"
+												},
+												"new_watermark": {
+													"value": {
+														"value": "@{activity('lkp_new_wm').output.firstRow.new_wm}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"old_watermark": {
+													"value": {
+														"value": "@{activity('lkp_old_wm').output.firstRow.old_wm}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"pipeline_name": {
+													"value": {
+														"value": "@{pipeline().Pipeline}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"rows_copied": {
+													"value": {
+														"value": "@{activity('copy_incremental').output.rowsCopied}",
+														"type": "Expression"
+													},
+													"type": "Int64"
+												},
+												"rows_read": {
+													"value": {
+														"value": "@{activity('copy_incremental').output.rowsRead}",
+														"type": "Expression"
+													},
+													"type": "Int64"
+												},
+												"run_id": {
+													"value": {
+														"value": "@{pipeline().RunId}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"status": {
+													"value": "Succeeded",
+													"type": "String"
+												},
+												"table_name": {
+													"value": {
+														"value": "@{item().table_name}",
+														"type": "Expression"
+													},
+													"type": "String"
+												}
+											}
+										},
+										"linkedServiceName": {
+											"referenceName": "ls_azuresql_olist",
+											"type": "LinkedServiceReference"
+										}
+									},
+									{
+										"name": "sp_log_failure",
+										"type": "SqlServerStoredProcedure",
+										"dependsOn": [
+											{
+												"activity": "copy_incremental",
+												"dependencyConditions": [
+													"Failed"
+												]
+											}
+										],
+										"policy": {
+											"timeout": "0.12:00:00",
+											"retry": 0,
+											"retryIntervalInSeconds": 30,
+											"secureOutput": false,
+											"secureInput": false
+										},
+										"userProperties": [],
+										"typeProperties": {
+											"storedProcedureName": "[etl].[usp_log_run]",
+											"storedProcedureParameters": {
+												"error_message": {
+													"value": {
+														"value": "@{activity('copy_incremental').error.message}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"new_watermark": {
+													"value": {
+														"value": "@{activity('lkp_new_wm').output.firstRow.new_wm}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"old_watermark": {
+													"value": {
+														"value": "@{activity('lkp_old_wm').output.firstRow.old_wm}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"pipeline_name": {
+													"value": {
+														"value": "@{pipeline().Pipeline}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"rows_copied": {
+													"value": null,
+													"type": "Int64"
+												},
+												"rows_read": {
+													"value": null,
+													"type": "Int64"
+												},
+												"run_id": {
+													"value": {
+														"value": "@{pipeline().RunId}",
+														"type": "Expression"
+													},
+													"type": "String"
+												},
+												"status": {
+													"value": "Failed",
+													"type": "String"
+												},
+												"table_name": {
+													"value": {
+														"value": "@{item().table_name}",
+														"type": "Expression"
+													},
+													"type": "String"
+												}
+											}
+										},
+										"linkedServiceName": {
+											"referenceName": "ls_azuresql_olist",
+											"type": "LinkedServiceReference"
+										}
+									}
+								]
+							}
+						}
+					]
+				}
+			}
+		],
+		"annotations": [],
+		"lastPublishTime": "2026-12-23T13:46:26Z"
+	},
+	"type": "Microsoft.DataFactory/factories/pipelines"
+}

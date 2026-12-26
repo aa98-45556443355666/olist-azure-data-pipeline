@@ -85,3 +85,8 @@ Learnings:
 - Git mode: Save = commit to main; Publish = deploy to the live factory (and ARM templates to adf_publish). Triggers run the published version.
 - Linked service JSON in the repo holds only a Key Vault reference, no password.
 - Failure test: wrong secret version -> lkp_config failed, alert email arrived, no run_log row (logging gap). Details in docs/incident-report-1.md.
+
+## End-to-end run
+- Trigger now with changes in 3 tables: orders 5, customers 3, products 2 rows copied; other tables NoChanges.
+- Retry (3 x 60 sec) on lkp_config handles the serverless database resume (incident-report-2.md).
+- Screenshots added under docs/.

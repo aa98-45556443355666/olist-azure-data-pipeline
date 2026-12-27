@@ -90,3 +90,8 @@ Learnings:
 - Trigger now with changes in 3 tables: orders 5, customers 3, products 2 rows copied; other tables NoChanges.
 - Retry (3 x 60 sec) on lkp_config handles the serverless database resume (incident-report-2.md).
 - Screenshots added under docs/.
+
+## ADF wrap-up
+- README completed for the ADF ingestion stage.
+- Azure credit used so far: $3.80, remaining: $196.20.
+- Next: Azure Databricks within the remaining credit.

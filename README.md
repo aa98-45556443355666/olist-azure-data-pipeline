@@ -1,22 +1,65 @@
 # Olist Azure Data Pipeline
 
-Incremental ETL pipeline on Azure: Azure SQL (source) → Azure Data Factory → ADLS Gen2 (Parquet), with config-driven, watermark-based loads.
+Config-driven, watermark-based incremental ETL on Azure: **Azure SQL Database → Azure Data Factory → ADLS Gen2 (Parquet)**, with failure handling, run logging, alerting and Key Vault secrets.
 
-**Status:** In progress — ADF ingestion complete and under Git version control. Next: end-to-end run, then Azure Databricks.
+**Status:** ADF ingestion complete. Next: Azure Databricks (bronze → silver → gold with Delta Lake).
 
-**Stack:** Azure SQL Database, Azure Data Factory, ADLS Gen2, (upcoming) Azure Databricks, Delta Lake, Power BI
+<!-- ## Architecture
+![ADF architecture](docs/images/architecture-adf.png) -->
+
+## Tech stack
+Azure Data Factory · Azure SQL Database · ADLS Gen2 · Azure Key Vault · Azure Monitor · SQL · GitHub
+
+## Dataset
+[Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) — 8 tables (orders, order_items, customers, payments, reviews, products, sellers, category translation), loaded into Azure SQL as the source system.
+
 ## How the incremental load works
 1. `lkp_config` reads active tables from `etl.config`.
-2. For each table, two Lookups get the old watermark (`etl.watermark`) and the new one (`MAX(last_modified)`).
-3. Copy moves only rows where old < last_modified <= new into ADLS (`bronze/olist_sql_incr/<table>/`).
-4. On success, `etl.usp_update_watermark` saves the new watermark.
+2. For each table (ForEach, 4 in parallel), two Lookups get the old watermark (`etl.watermark`) and the new one (`MAX(last_modified)`).
+3. `if_has_changes` skips the table when nothing changed or the table is empty — no empty files.
+4. `copy_incremental` copies only rows where old < last_modified <= new into `bronze/olist_sql_incr/<table>/<table>_<timestamp>.parquet`.
+5. On success, `etl.usp_update_watermark` saves the new watermark and `etl.usp_log_run` writes a run log row.
+
+## Reliability
+- **Watermark moves only after a successful copy**, so a failed run never skips data.
+- **Failure path:** log the error to `etl.run_log`, then a Fail activity marks the run Failed with a clear message.
+- **Retries:** 3 × 60 sec on the first SQL lookup to handle serverless database resume.
+- **Alerts:** Azure Monitor emails on failed pipeline runs.
+- **Source validation:** the CSV pipeline checks the file exists and is not empty (Get Metadata) before copying.
+- **Scheduling:** daily trigger at 06:30 IST.
 
 ## Security
 - No credentials in code or in this repository.
-- ADLS Gen2: accessed with the Data Factory managed identity (Storage Blob Data Contributor).
-- Azure SQL: password stored in Azure Key Vault; ADF reads it at runtime (Key Vault Secrets User role).
+- ADLS Gen2 accessed with the Data Factory managed identity.
+- Azure SQL password stored in Azure Key Vault; ADF has read-only access (Key Vault Secrets User).
+
+## Control tables (Azure SQL, schema `etl`)
+| Table | Purpose |
+|-------|---------|
+| `etl.config` | Which tables to load and their watermark column |
+| `etl.watermark` | Last loaded `last_modified` value per table |
+| `etl.run_log` | One row per table per run: rows, watermark window, status, error |
+
+## Testing
+Verified with inserts, updates, multi-table changes, deletes and failure cases — results in [docs/notes.md](docs/notes.md).
+Example end-to-end run: orders [5], customers [3], products [2] rows copied; other tables skipped.
+
+## Incidents
+- [Incident 1](docs/incident-report-1.md): wrong SQL password after a Key Vault secret change.
+- [Incident 2](docs/incident-report-2.md): scheduled run failed while the serverless database was paused.
+
+## Known limitations
+- Deletes are not captured (fix options: soft delete flag, Change Tracking / CDC).
+- Updates are captured only when `last_modified` is updated.
+- Bronze keeps every version of a changed row; deduplication happens later with Delta MERGE.
+
+## Cost
+Full ADF build cost about $ 3.80 of Azure credit (Cost Management). Serverless SQL auto-pause and a once-a-day trigger keep it low.
 
 ## Repository structure
-- `adf/` – Azure Data Factory pipelines, datasets, linked services and triggers (synced by ADF Git integration)
-- `sql/` – control tables, stored procedures and test scripts for Azure SQL
-- `docs/` – notes, incident reports
+- `adf/` – pipelines, datasets, linked services and triggers (ADF Git integration)
+- `sql/` – control tables, stored procedures and test scripts
+- `docs/` – notes, incident reports, screenshots
+
+## Next steps
+Azure Databricks: bronze → silver (Delta, MERGE) → gold, orchestrated from ADF, with Power BI on top.

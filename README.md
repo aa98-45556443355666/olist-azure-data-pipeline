@@ -2,7 +2,7 @@
 
 Config-driven, watermark-based incremental ETL on Azure: **Azure SQL Database → Azure Data Factory → ADLS Gen2 (Parquet)**, with failure handling, run logging, alerting and Key Vault secrets.
 
-**Status:** ADF ingestion complete. Next: Azure Databricks (bronze → silver → gold with Delta Lake).
+**Status:** ADF ingestion complete. In progress: Azure Databricks (workspace and cluster ready; next: secure ADLS access, then bronze → silver).
 
 <!-- ## Architecture
 ![ADF architecture](docs/images/architecture-adf.png) -->
@@ -60,6 +60,7 @@ Full ADF build cost about $ 3.80 of Azure credit (Cost Management). Serverless S
 - `adf/` – pipelines, datasets, linked services and triggers (ADF Git integration)
 - `sql/` – control tables, stored procedures and test scripts
 - `docs/` – notes, incident reports, screenshots
+- `databricks/` – Databricks notebooks (synced through a Databricks Git folder)
 
 ## Next steps
 Azure Databricks: bronze → silver (Delta, MERGE) → gold, orchestrated from ADF, with Power BI on top.

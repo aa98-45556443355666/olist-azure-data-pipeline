@@ -95,3 +95,9 @@ Learnings:
 - README completed for the ADF ingestion stage.
 - Azure credit used so far: $3.80, remaining: $196.20.
 - Next: Azure Databricks within the remaining credit.
+
+## Azure Databricks setup
+- Workspace dbw-olist-workspace, Premium (+ Role-based access controls).
+- Cluster: single node, Dedicated access mode, LTS runtime, Photon off, smallest 4-core VM, auto-terminate 15 min.
+- current_catalog() = dbw_olist_workspace_7405618128052903 , current_schema() = default .
+- Notebooks are kept in the repo's databricks/ folder through a Databricks Git folder (GitHub fine-grained token, this repo only, contents read/write). The token is stored in Databricks, never in the repo.

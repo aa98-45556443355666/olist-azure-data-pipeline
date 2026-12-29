@@ -101,3 +101,8 @@ Learnings:
 - Cluster: single node, Dedicated access mode, LTS runtime, Photon off, smallest 4-core VM, auto-terminate 15 min.
 - current_catalog() = dbw_olist_workspace_7405618128052903 , current_schema() = default .
 - Notebooks are kept in the repo's databricks/ folder through a Databricks Git folder (GitHub fine-grained token, this repo only, contents read/write). The token is stored in Databricks, never in the repo.
+
+## Databricks access to ADLS
+- Access Connector ac-olist-dbw (system-assigned managed identity) has Storage Blob Data Contributor on the storage account.
+- Unity Catalog: storage credential cred_olist_adls (the connector) + external locations ext_bronze, ext_silver, ext_gold.
+- Notebooks read/write abfss:// paths directly; no keys, tokens or secrets in code.

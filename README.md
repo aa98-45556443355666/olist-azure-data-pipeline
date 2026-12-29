@@ -32,6 +32,7 @@ Azure Data Factory · Azure SQL Database · ADLS Gen2 · Azure Key Vault · Azur
 - No credentials in code or in this repository.
 - ADLS Gen2 accessed with the Data Factory managed identity.
 - Azure SQL password stored in Azure Key Vault; ADF has read-only access (Key Vault Secrets User).
+- Azure Databricks: Unity Catalog storage credential backed by an Access Connector managed identity; external locations for bronze, silver and gold. No storage keys in notebooks.
 
 ## Control tables (Azure SQL, schema `etl`)
 | Table | Purpose |

@@ -106,3 +106,9 @@ Learnings:
 - Access Connector ac-olist-dbw (system-assigned managed identity) has Storage Blob Data Contributor on the storage account.
 - Unity Catalog: storage credential cred_olist_adls (the connector) + external locations ext_bronze, ext_silver, ext_gold.
 - Notebooks read/write abfss:// paths directly; no keys, tokens or secrets in code.
+
+## PySpark basics on bronze
+- Delivered orders: 96478; avg delivery days: 12.5; late: 8.1%; delivered rows without a delivery date: 8.
+- Join orders → order_items changes the grain from order to order item: 96478 → 110197 rows.
+- Check: sum over categories (13221498.11) = sum of delivered items (13221498.11).
+- Broadcast join for the small category translation table avoids a shuffle.

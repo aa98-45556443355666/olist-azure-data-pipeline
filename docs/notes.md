@@ -128,3 +128,10 @@ Learnings:
   | products | 65906 | 32955 | 32951 |
   | sellers | 6190 | 3095 | 3095 |
   | product_category_name_translation | 144 | 72 | 72 |
+
+## Incremental silver with Delta MERGE
+- Shared cleaning code in nb_silver_common (loaded with %run) so full build and incremental use the same logic.
+- New bronze files are picked by _metadata.file_modification_time > last processed time, stored per table in a Delta control table (silver/_control/file_watermark).
+- MERGE on the business key: update only when the source row is newer (s.last_modified > t.last_modified), insert when not matched.
+- The control table is updated only after a successful MERGE, so a failed run re-reads the same files (no data loss).
+- Test: 3 new + 2 updated orders → inserted 3, updated 2; duplicates 0; rerun changed nothing (idempotent).

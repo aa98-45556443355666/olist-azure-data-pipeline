@@ -112,3 +112,19 @@ Learnings:
 - Join orders → order_items changes the grain from order to order item: 96478 → 110197 rows.
 - Check: sum over categories (13221498.11) = sum of delivered items (13221498.11).
 - Broadcast join for the small category translation table avoids a shuffle.
+
+## Bronze to silver (Delta)
+- Source: bronze/olist_sql_incr (the first incremental run copied all rows, later runs added changes), so one folder holds every version with last_modified.
+- Per table: trim strings, empty → NULL, cast dates/numbers, lowercase category and city names, drop rows with a NULL business key, keep the latest row per key (row_number over last_modified desc), add _source_file and _ingested_at.
+- Written as Delta to silver/olist/<table> (overwrite).
+- Report:
+  | table | bronze_rows | duplicates_removed | silver_rows |
+  |-------|-------------|--------------------|-------------|
+  | orders | 198903 | 99444 | 99459 |
+  | order_items | 225300 | 112650 | 112650 |
+  | customers | 198885 | 99444 | 99441 |
+  | order_payments | 207772 | 103886 | 103886 |
+  | order_reviews | 198448 | 99224 | 99224 |
+  | products | 65906 | 32955 | 32951 |
+  | sellers | 6190 | 3095 | 3095 |
+  | product_category_name_translation | 144 | 72 | 72 |

@@ -2,10 +2,7 @@
 
 Config-driven, watermark-based incremental ETL on Azure: **Azure SQL Database → Azure Data Factory → ADLS Gen2 (Parquet)**, with failure handling, run logging, alerting and Key Vault secrets.
 
-**Status:** ADF ingestion complete. In progress: Azure Databricks (workspace and cluster ready; next: secure ADLS access, then bronze → silver).
-
-<!-- ## Architecture
-![ADF architecture](docs/images/architecture-adf.png) -->
+**Status:** ADF ingestion complete. In progress: Azure Databricks — silver layer (Delta, deduplicated) built; next: incremental MERGE and ADF orchestration.
 
 ## Tech stack
 Azure Data Factory · Azure SQL Database · ADLS Gen2 · Azure Key Vault · Azure Monitor · SQL · GitHub
